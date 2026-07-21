@@ -1,107 +1,104 @@
 # Fist AGI
 
-Fist AGI is a WhatsApp-first business AI platform concept. It gives customer-facing teams one shared inbox where human teammates and specialized AI agents can qualify leads, answer support questions, coordinate bookings, follow up, and handle operational requests—with visible ownership and deliberate handoffs.
+Fist AGI is a WhatsApp-first business AI platform foundation. The existing UI is preserved, now backed by production-oriented server boundaries for the official Meta WhatsApp Business Cloud API, PostgreSQL persistence, authentication/RBAC, durable work, and provider-neutral agents.
 
-This repository is a polished, front-end demo MVP. All contacts, messages, metrics, connection states, and actions use deterministic local mock data. It does not send messages, store credentials, or connect to Meta.
+## What is implemented
 
-## Product direction
+- Next.js 16 App Router on the Node.js runtime, packaged as a standalone Docker image
+- Official Meta Cloud API webhook verification (`GET`), signed event ingestion (`POST`), and outbound text sending
+- PostgreSQL/Drizzle schema and versioned SQL migration for businesses, users/memberships, conversations, messages, agents, workflows/runs, audit events, and WhatsApp connections
+- Tenant-scoped signed-session/RBAC primitives (`viewer`, `agent`, `manager`, `admin`, `owner`)
+- Strict typed environment parsing, with capability-specific required-variable checks that fail closed
+- Agent runtime interface with disabled and OpenAI-compatible provider adapters
+- Queue interface with local logging and QStash publish/retry adapters; the worker dispatcher intentionally remains disabled until provider request-signature verification and concrete handlers are added
+- Inbox data service with an explicit demo fallback; outbound UI messages only appear after a successful server response
 
-The product is designed around a simple operating model:
+This is a production foundation, not a deployed service. It does not include credentials, create Meta assets, provision a database/queue, choose an identity provider, or enable autonomous agents.
 
-1. Customer conversations arrive through the official WhatsApp Business Platform.
-2. A shared inbox maintains context, status, assignment, and a complete audit trail.
-3. Role-specific AI agents act from approved knowledge and policy, not open-ended autonomy.
-4. Workflows coordinate triggers, AI steps, team actions, waits, and approved outbound templates.
-5. Humans can take over at any point; confidence, policy, and intent rules can require it.
-6. Analytics connect automation to service, booking, and revenue outcomes.
-
-## Demo surfaces
-
-- `/app` — operations overview with WhatsApp volume, AI resolution, response time, lead outcomes, and live activity
-- `/app/inbox` — shared inbox with filtering, conversation history, ownership, customer context, agent handoff, status controls, and reply composer
-- `/app/agents` — active agents plus Sales, Support, Booking, Follow-up, and Ops templates
-- `/app/agents/[slug]` — configurable agent identity, tone, knowledge, guardrails, handoff rules, and test preview
-- `/app/automations` — workflow canvas, WhatsApp triggers/actions, reusable blocks, workflow list, and status controls
-- `/app/analytics` — performance, source, trend, activity, and agent reporting
-- `/app/settings` — integrations and production-readiness surface for the official WhatsApp Business Platform
-
-## Architecture
-
-The current MVP is intentionally front-end only:
-
-- Next.js 16 App Router and React 19
-- TypeScript, Tailwind CSS 4, and Lucide icons
-- Server-rendered route shells with client components for interactive demo state
-- Shared local template definitions in `src/lib/agents.ts`
-- CSS/SVG-native charts and no heavy UI or visualization dependency
-- No database, auth, background jobs, secrets, webhooks, or external messaging calls
-
-A production system should split responsibilities into:
-
-- **Web app:** authenticated workspace, inbox, agent/workflow configuration, and admin UI
-- **Application API:** tenant-aware conversations, contacts, assignments, RBAC, agent policies, and audit events
-- **WhatsApp adapter:** server-only Meta Graph API client, webhook verification, payload normalization, template operations, and delivery status updates
-- **Event layer:** durable queue/stream for inbound messages, message statuses, workflow timers, retries, and agent jobs
-- **AI runtime:** retrieval from approved knowledge, structured tool execution, confidence/policy evaluation, and handoff decisions
-- **Data layer:** relational system of record plus object storage, vector search where justified, encryption, retention controls, and analytics warehouse
-
-## Official WhatsApp Business Platform boundary
-
-Production messaging must use Meta's official WhatsApp Business Platform (Cloud API or an approved Business Solution Provider). The demo's “connected” account, phone number, webhook, quality rating, message statuses, and template state are illustrative only.
-
-The production boundary should include:
-
-- Meta Business Portfolio and WhatsApp Business Account onboarding, preferably with Embedded Signup for multi-tenant SaaS
-- A registered business phone number and the appropriate system-user/access-token strategy
-- Server-side Graph API calls; access tokens and app secrets must never enter client bundles
-- HTTPS webhook verification and subscriptions for inbound messages, delivery/read/failure statuses, template changes, and account events
-- Signature verification, idempotency keys, event deduplication, ordered conversation processing, retry/backoff, and dead-letter handling
-- Enforcement of WhatsApp's customer-service window; business-initiated messages outside it require approved message templates
-- Consent/opt-in evidence, opt-out suppression, contact policy, data retention/deletion, and region/privacy requirements
-- Template authoring, localization, submission/review state, quality monitoring, throughput/rate-limit handling, and spend controls
-- Media upload/download scanning and durable storage if attachments are supported
-
-Do not treat a browser SDK, a QR-code session scraper, or WhatsApp Web automation as a production messaging integration.
-
-## Production dependencies
-
-Before this demo can send real messages, it needs at minimum:
-
-- Meta app configuration, WABA/phone-number assets, production access tokens, webhook secret, and approved templates
-- Authentication, organizations, roles, agent availability, and tenant isolation
-- Persistent contacts, conversations, messages, assignments, consent, templates, workflow definitions/runs, and immutable audit logs
-- A durable queue and scheduler for webhook processing, retries, follow-ups, and workflow waits
-- Secure secrets management, encryption, rotation, environment separation, and least-privilege service identities
-- A provider abstraction if supporting both Meta Cloud API and one or more approved BSPs
-- Reliable observability: structured logs, traces, delivery reconciliation, alerts, runbooks, and replay tooling
-- AI model/runtime provider, retrieval storage, knowledge ingestion, prompt/version controls, evaluations, moderation, and human-review queues
-- CRM, calendar, commerce, helpdesk, or order-system connectors required by enabled agent tools
-- Legal/compliance review covering WhatsApp terms, consent, privacy, retention, customer disclosures, and applicable AI regulation
-
-## Run locally
+## Local development
 
 ```bash
-npm install
+npm ci
+cp .env.example .env.local
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). The workspace begins at `/app`.
+Without infrastructure variables the UI remains usable with labeled demo data. Server integration routes return explicit unavailable errors. Never commit `.env.local`.
 
-## Quality checks
+Quality checks:
 
 ```bash
 npm run lint
 npm run typecheck
 npm run build
+npm run db:check
 ```
 
-## Next roadmap
+Apply the committed migration to a dedicated PostgreSQL database only after reviewing it:
 
-1. Add organizations, authentication, roles, teammate presence, and granular inbox permissions.
-2. Implement the official Meta onboarding and webhook boundary with a durable message store and queue.
-3. Ship real-time inbox synchronization, assignment collision handling, mentions, internal notes, and SLA queues.
-4. Persist agent versions, knowledge sources, tool permissions, evaluations, and auditable handoff decisions.
-5. Add a durable workflow engine with timers, retries, approvals, replay, and versioned publishing.
-6. Add template lifecycle management, consent evidence, media, localization, quality/rate monitoring, and cost controls.
-7. Connect CRM, calendar, commerce, helpdesk, and operational systems behind scoped tool permissions.
-8. Add production observability, security review, data lifecycle controls, and disaster-recovery procedures.
+```bash
+DATABASE_URL='postgresql://…' npm run db:migrate
+```
+
+## Environment variables
+
+All variables are server-only; none use `NEXT_PUBLIC_`.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `APP_URL` | Production; QStash | Public HTTPS origin, no trailing path |
+| `DATABASE_URL` | Production/data routes | PostgreSQL connection URL with TLS in production |
+| `AUTH_SECRET` | Production/authenticated APIs | Random secret of at least 32 characters used for HS256 session signing |
+| `META_APP_SECRET` | Webhook POST | Meta App Secret used to verify `X-Hub-Signature-256`; at least 32 characters |
+| `WHATSAPP_VERIFY_TOKEN` | Webhook GET | Private random value, at least 16 characters, entered identically in Meta |
+| `WHATSAPP_ACCESS_TOKEN` | Sending | Server-held Meta system-user access token; rotate via a secret manager |
+| `WHATSAPP_PHONE_NUMBER_ID` | Sending | Numeric Cloud API phone-number ID (not the displayed phone number) |
+| `WHATSAPP_API_VERSION` | No | Pinned Graph API version; defaults to `v23.0`. Review before version retirement |
+| `QUEUE_PROVIDER` | No | `inline` locally or `qstash`; production rejects inline jobs |
+| `QSTASH_URL` / `QSTASH_TOKEN` | QStash | Queue REST base URL and bearer token |
+| `AGENT_PROVIDER` | No | `disabled` (default) or `openai-compatible` |
+| `AGENT_API_URL` / `AGENT_API_KEY` / `AGENT_MODEL` | Agent enabled | Server-side provider endpoint, credential, and model ID |
+
+`AUTH_SECRET` can be generated locally with `openssl rand -base64 48`. The Meta secrets/tokens must come from the real Meta app; do not invent placeholder production values.
+
+## Meta WhatsApp Cloud API onboarding
+
+Only Meta's official WhatsApp Business Platform Cloud API is supported. Do not connect QR-session tools, WhatsApp Web scrapers, or unofficial automation.
+
+1. Create or use a [Meta Business Portfolio](https://business.facebook.com/) and complete business verification when Meta requires it.
+2. In [Meta for Developers](https://developers.facebook.com/apps/), create a Business app and add the WhatsApp product. Follow Meta's official [Cloud API Get Started guide](https://developers.facebook.com/docs/whatsapp/cloud-api/get-started).
+3. In WhatsApp API Setup, create/select the WhatsApp Business Account (WABA), add and verify a phone number, and record its numeric **Phone Number ID**. The temporary test token is development-only.
+4. For production, create a system user in Business Settings, assign the app and WhatsApp assets with least privilege, and generate a long-lived token with the permissions Meta currently requires (normally `whatsapp_business_messaging` and `whatsapp_business_management`). Store it in a managed secret store as `WHATSAPP_ACCESS_TOKEN`; never in the database or browser. Review Meta's [access-token documentation](https://developers.facebook.com/docs/whatsapp/business-management-api/get-started#access-tokens).
+5. Set `META_APP_SECRET` from App Settings → Basic. Generate a separate random `WHATSAPP_VERIFY_TOKEN`. Deploy this app to a public HTTPS origin and set the callback URL to `https://YOUR_DOMAIN/api/whatsapp/webhook`.
+6. In WhatsApp → Configuration, configure the callback URL and identical verify token, then subscribe the WABA to the `messages` webhook field. Use Meta's [Cloud API webhook guide](https://developers.facebook.com/docs/whatsapp/cloud-api/guides/set-up-webhooks) and [Graph API webhook reference](https://developers.facebook.com/docs/graph-api/webhooks/getting-started).
+7. Insert the tenant's `whatsapp_connections` row with the real WABA ID, phone-number ID, display number, and a **secret-manager reference** in `token_secret_ref`. The current single-connection sender reads `WHATSAPP_ACCESS_TOKEN`; resolving per-tenant secret references is the next multi-tenant hardening step.
+8. Add recipient opt-in/consent handling and approved templates before business-initiated messages. Test inbound text, outbound text inside the customer-service window, delivery/read/failure status updates, duplicate webhook delivery, invalid signatures, and token rotation using Meta's test number first.
+9. Switch the Meta app to Live only after privacy policy, data deletion, permissions/app review where required, billing, templates, observability, retention, and incident runbooks are ready.
+
+For SaaS onboarding of multiple customer businesses, implement Meta's official [Embedded Signup](https://developers.facebook.com/docs/whatsapp/embedded-signup) rather than asking customers to paste credentials.
+
+## HTTP boundaries
+
+- `GET /api/whatsapp/webhook` — Meta challenge verification
+- `POST /api/whatsapp/webhook` — signature verification, idempotent persistence, status reconciliation, and queue publication
+- `POST /api/messages/send` — authenticated `agent+` outbound text send, tenant check, persistence, and audit event
+- `GET /api/conversations` — authenticated tenant inbox, or labeled demo data when no database is configured
+- `GET /api/status` — boolean readiness only; never returns secrets
+- `POST /api/jobs` — deliberately returns `501` until queue-provider signature verification and job handlers exist
+
+## Security and architecture notes
+
+The database is the system of record. External message IDs and tenant idempotency keys are unique. Meta POST signatures are verified against the exact raw body using constant-time comparison before parsing. Tokens are never returned to clients, and connection records contain only secret references. Role checks are centralized but an identity-provider callback/login flow still needs to mint the `fist_session` HTTP-only, secure cookie using `createSessionToken`.
+
+The current webhook handler persists before acknowledging. At higher volume, place the verified raw event into a durable, signature-authenticated queue and acknowledge immediately, then preserve per-conversation ordering in workers. Before enabling QStash, implement verification on `/api/jobs`; its current `501` response is intentionally fail-closed.
+
+## Deployment
+
+Build and run the standalone image on any Node-capable container platform with managed PostgreSQL and HTTPS:
+
+```bash
+docker build -t fist-agi .
+docker run --rm -p 3000:3000 --env-file .env.production fist-agi
+```
+
+Run migrations as a separate one-time release job before starting the new app version. Configure health monitoring against `/api/status`, central logs, backups/PITR, secret rotation, and a single public canonical `APP_URL`. Managed platforms such as Cloud Run, Fly.io, Render, or ECS are suitable; Vercel's Node runtime is also compatible, but run migrations outside the web build.
